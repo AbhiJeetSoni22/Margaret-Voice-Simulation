@@ -1,0 +1,4 @@
+@import "tailwindcss";
+body {background:#f3f7f7;color:#183444;font-family:system-ui;line-height:1.65}
+button {cursor:pointer;font-weight:600}
+.primary {@apply rounded-xl bg-teal-800 px-5 py-3 text-white hover:bg-teal-900 disabled:opacity-60;}

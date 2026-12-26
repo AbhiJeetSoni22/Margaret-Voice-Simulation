@@ -1,0 +1,95 @@
+import {useRef,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import './style.css'
+
+function App(){
+  const [id,setId] = useState('')
+  const [turns,setTurns] = useState<string[]>([])
+  const [draft,setDraft] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [error,setError] = useState('')
+  const [notice,setNotice] = useState('')
+  const revision = useRef(0)
+
+  function stop(){
+    revision.current++
+    setNotice('')
+    if(id) void fetch('/api/sessions/'+id,{method:'DELETE'}).catch(()=>{})
+    setId('')
+    setDraft('')
+    setTurns([])
+    setError('')
+  }
+
+  async function submit(){
+    const current = revision.current
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(id ? '/api/turns' : '/api/sessions',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id,message:draft.trim()})
+      })
+      if(!response.ok) throw Error()
+      const data = await response.json()
+      if(id){
+        if(current!==revision.current) return
+        setTurns([...turns,draft.trim(),data.reply])
+        setDraft('')
+        setNotice(data.fallback ? 'Scripted reply ('+data.fallback+'). Gemini will retry on your next message.' : data.provider==='mock'?'Scripted practice':'')
+      } else setId(data.id)
+    } catch {
+      if(current===revision.current) setError('Connection failed or session expired. Retry or start a new session.')
+    } finally {setBusy(false)}
+  }
+
+  return <>
+    <header className="bg-white border-b border-slate-200">
+      <div className="max-w-5xl mx-auto flex items-center justify-between p-5">
+        <strong className="text-lg flex items-center gap-3"><span className="rounded-xl bg-teal-800 text-white px-3 py-1 text-2xl">+</span> Care Practice</strong>
+        {id ? <button className="text-red-800" onClick={stop}>Stop simulation</button> : 'Clinical skills'}
+      </div>
+    </header>
+    <main className="max-w-5xl mx-auto px-5 py-12">
+      <p className="uppercase tracking-widest text-xs font-bold text-teal-800 mb-4">{id?'Text simulation':'Scenario briefing'}</p>
+      <h1 className="text-4xl md:text-5xl font-semibold tracking-tight mb-8">{id?'Talking with Margaret':'Supporting personal care'}</h1>
+      <div className="grid md:grid-cols-[30%_1fr] gap-6">
+        <aside className="rounded-3xl bg-teal-900 text-white p-7">
+          <div className="rounded-full bg-teal-100 text-teal-900 text-4xl font-serif grid place-items-center size-20">M</div>
+          <h2 className="mt-5 text-3xl font-serif">Margaret</h2>
+          <p className="text-teal-100">82 years old · Fictional resident</p>
+          <hr className="my-6 border-teal-700"/>
+          Margaret has mild memory loss. This morning she feels reluctant to take a shower.
+        </aside>
+        <section className="bg-white rounded-3xl border border-slate-200 p-7 shadow-sm">
+          {id ? <>
+            <div role="log" className="space-y-4">
+              {["I don't fancy a shower this morning.",...turns].map((line,i)=>
+                <div key={i} className={'rounded-xl p-4 max-w-[90%] break-words '+(i%2?'ml-auto bg-slate-100':'bg-teal-50')}>
+                  <strong className="block text-sm">{i%2?'You':'Margaret'}</strong>{line}
+                </div>)}
+            </div>
+            <p role="status" className="mt-3 text-sm">{busy?'Waiting for Margaret…':notice}</p>
+            <form className="flex gap-2 mt-6" onSubmit={e=>{e.preventDefault();if(!busy && draft.trim()) void submit()}}>
+              <input className="min-w-0 flex-1 border border-slate-300 rounded-xl px-3" aria-label="Your message" placeholder="Type your reply…" value={draft} disabled={busy} maxLength={500} onChange={e=>setDraft(e.target.value)}/>
+              <button className="primary" disabled={busy||!draft.trim()}>Send</button>
+            </form>
+            <button className="mt-5 text-teal-800" onClick={stop}>Back to briefing</button>
+          </> : <>
+            <h2 className="text-2xl font-semibold">Your role</h2>
+            <p className="mt-3">You’re helping Margaret with her morning routine. Find out what matters to her and let her decide how to proceed.</p>
+            <ul className="list-disc pl-5 my-5 space-y-2 marker:text-teal-700">
+              <li>Introduce yourself and ask permission to talk.</li>
+              <li>Listen to her concerns and offer choices.</li>
+              <li>Protect her privacy and respect a refusal.</li>
+            </ul>
+            <p className="text-sm text-slate-600 mb-5">Use fictional details only. In Gemini mode, Google processes the conversation. Scripted replies are available as backup. If you feel distressed, stop and speak with your trainer.</p>
+            <button className="primary" disabled={busy} onClick={submit}>Begin simulation →</button>
+          </>}
+          {error && <p role="alert">{error}</p>}
+        </section>
+      </div>
+    </main>
+  </>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
