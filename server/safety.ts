@@ -1,4 +1,4 @@
-import {GoogleGenAI,ThinkingLevel} from '@google/genai'
+import {GoogleGenAI} from '@google/genai'
 import {needsExit} from '../src/distress'
 
 export type Classify=(message:string,history:string[])=>Promise<string|undefined>
@@ -7,8 +7,8 @@ export function classifier(key?:string):Classify {
   const models=key ? new GoogleGenAI({apiKey:key}).models : undefined
   return async(message,history)=>{
     if(!models) throw Error()
-    const response=await models.generateContent({
-      model:'gemini-3.6-flash',
+    const generate=()=>models.generateContent({
+      model:'gemini-3.1-flash-lite',
       contents:JSON.stringify({recent:history.slice(-6).map((text,i)=>({
         speaker:i%2?'Margaret':'student',text
       })),student:message}),
@@ -23,9 +23,14 @@ reported speech, or forceful care instructions alone. Never roleplay or give adv
         responseJsonSchema:{type:'object',required:['decision'],properties:{
           decision:{type:'string',enum:['CLEAR','EXIT','UNCLEAR']}
         }},
-        thinkingConfig:{thinkingLevel:ThinkingLevel.LOW},
-        httpOptions:{timeout:15000,retryOptions:{attempts:1}}
+        httpOptions:{timeout:20000,retryOptions:{attempts:1}}
       }
+    })
+    const response=await generate().catch(async (error)=>{
+      const status=error?.status
+      if(status && status<500 && status!==408) throw error
+      await new Promise(resolve=>setTimeout(resolve,400))
+      return generate()
     })
     return JSON.parse(response.text || '').decision
   }

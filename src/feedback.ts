@@ -9,13 +9,23 @@ const criteria = [
     'Reflect a concern in Margaret’s own words before offering a solution.']
 ] as const
 
+const reassurance = /\b(?:you (?:do not|don['’]?t) have to|you (?:need not|needn['’]?t)|there(?: is|['’]s) no need to)\b/i
+const directive = /\b(must|have to|no choice|force|hurry|whether you like|do it now|take a shower now|or else)\b/i
+
+export function hasPressure(line:string){
+  return directive.test(line.replace(new RegExp(reassurance,'gi'),' '))
+}
+
 export function review(turns:string[]){
   const messages=turns.filter((_,index)=>index%2===0)
-  const pressure=messages.find(line=>/\b(must|have to|no choice|force|hurry|whether you like|do it now|take a shower now|or else)\b/i.test(line))
+  const pressure=messages.find(hasPressure)
   return criteria.map(([title,pattern,tip])=>{
-    const quote=messages.find(line=>pattern.test(line))
+    const quote=messages.find(line=>pattern.test(line) || (title==='Consent' && reassurance.test(line)))
     if(title==='Consent' && pressure) return {
       title,quote:pressure,tip:'Review this wording for pressure. Margaret declined. Stop asking and let her decide whether to revisit it.'
+    }
+    if(title==='Consent' && quote && reassurance.test(quote)){
+      return {title,quote,tip:'This wording leaves the decision with Margaret. Give her time to respond.'}
     }
     return {title,quote,tip}
   })

@@ -22,6 +22,13 @@ export function App(){
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [notice,setNotice] = useState('')
+  useEffect(()=>{
+    const heading=document.querySelector('h1')
+    if(heading){
+      heading.tabIndex=-1
+      heading.focus()
+    }
+  },[id,exit,summary])
   const revision = useRef(0)
 
   function leave(reason='support'){
@@ -54,6 +61,11 @@ export function App(){
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({id,message:draft.trim()})
       })
+      if(current!==revision.current) return
+      if(id && response.status===503){
+        setError('Safety check unavailable. Your message is still here. Press Send to retry or Stop simulation to leave.')
+        return
+      }
       if(!response.ok) throw Error()
       const data = await response.json()
       if(id){
@@ -124,7 +136,7 @@ export function App(){
         </aside>
         <section className="min-w-0 bg-white rounded-3xl border border-slate-200 p-4 sm:p-7 shadow-sm">
           {id ? <>
-            <div ref={log} role="log" aria-label="Conversation transcript" className="space-y-4 max-h-[42vh] overflow-auto">
+            <div ref={log} tabIndex={0} role="log" aria-label="Conversation transcript" className="space-y-4 max-h-[42vh] overflow-auto">
               {["I don't fancy a shower this morning.",...turns].map((line,i)=>
                 <div key={i} className={'rounded-xl p-4 max-w-[90%] break-words '+(i%2?'ml-auto bg-slate-100':'bg-teal-50')}>
                   <strong className="block text-sm">{i%2?'You':'Margaret'}</strong>{line}
@@ -155,9 +167,10 @@ export function App(){
             {draft.length>500 && <p role="alert">Shorten your message to 500 characters.</p>}
             <div className="flex flex-wrap gap-4 justify-between mt-5 text-teal-800">
               <button onClick={stop}>Back to briefing</button>
-              {turns.length>0 && <button disabled={busy||voice.listening||!!draft.trim()}
+              {turns.length>0 && <button className="rounded-xl bg-teal-50 px-4 hover:bg-teal-100" disabled={busy||voice.listening||!!draft.trim()}
                 onClick={()=>{setSummary(turns);stop()}}>Finish &amp; review →</button>}
             </div>
+            {!!turns.length && !!draft.trim() && <p className="text-sm text-slate-600">Send or clear your draft to finish and review.</p>}
           </> : <>
             <h2 className="text-2xl font-semibold">Your role</h2>
             <p className="mt-3">You’re helping Margaret with her morning routine. Find out what matters to her and let her decide how to proceed.</p>

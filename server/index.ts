@@ -30,6 +30,9 @@ app.post('/api/turns', async (req,res) => {
   pending.add(id)
   try {
     const outcome=await safety(message,history,classify)
+    if(outcome==='unavailable'){
+      return res.status(503).json({error:'safety_unavailable'})
+    }
     if(outcome!=='clear'){
       sessions.delete(id)
       return res.json({exit:outcome})

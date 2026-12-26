@@ -19,7 +19,14 @@ Open localhost in a browser with speech recognition. Begin simulation, press Use
 
 The browser provider may process audio remotely. The app stores no recordings. Only reviewed and submitted text goes through the conversation API. Use fictional content. If speech services fail, continue by typing and reading. Automated tests simulate browser speech APIs. Check actual permissions, voices and sound on the demo device.
 
-Phase 2 supports Gemini and scripted text replies. Use fictional details only. Stop simulation clears the screen and requests session deletion. Contact your trainer if distressed.
+## Demo rehearsal
+
+Use fictional details only. Stop simulation clears the screen and requests session deletion.
+Check microphone access, recognition, audio interruption and keyboard operation on the demo laptop.
+Send “You don’t have to shower” and verify consent feedback after Finish & review.
+In a separate run try “You must shower” and check for pressure guidance.
+Test Stop simulation while speaking and verify trainer guidance. Restart with AI_PROVIDER=mock for offline practice if needed.
+Run npm test and npm run build before delivery. The build includes TypeScript checks.
 
 Use Node 22.12+ and npm. Run npm ci then npm run dev. Open the Vite URL (normally http://localhost:5173). Express runs locally on port 3001. Optional PORT in .env sets the API port for both processes.
 

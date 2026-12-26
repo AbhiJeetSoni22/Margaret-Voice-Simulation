@@ -1,4 +1,4 @@
-import {GoogleGenAI, ThinkingLevel} from '@google/genai'
+import {GoogleGenAI} from '@google/genai'
 import {mock,type ConversationProvider} from './mock'
 
 export async function respond(ai:ConversationProvider,message:string,history:string[]){
@@ -23,7 +23,7 @@ Use stance decline for refusal, defer to wait, discuss for conversation only.`
 
 export function requestFor(message:string, history:string[]){
   return {
-    model:'gemini-3.6-flash',
+    model:'gemini-3.1-flash-lite',
     contents:["I don't fancy a shower this morning.",...history,message].map((text,i)=>({
       role:i%2?'user':'model', parts:[{text}]
     })),
@@ -37,7 +37,6 @@ export function requestFor(message:string, history:string[]){
           stance:{type:'string',enum:['decline','defer','discuss']}
         }
       },
-      thinkingConfig:{thinkingLevel:ThinkingLevel.LOW},
       httpOptions:{timeout:25000,retryOptions:{attempts:1}}
     }
   }
