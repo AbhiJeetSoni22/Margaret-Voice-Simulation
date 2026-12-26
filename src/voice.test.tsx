@@ -16,7 +16,7 @@ let active:Mic
 class Mic {
   start(){ active=this }
   stop(){this.onend()}
-  abort(){}
+  abort(){aborted++}
   onend!:()=>void
   onerror!:(e:{error:string})=>void
   onresult!:(e:{results:{transcript:string}[][]})=>void
@@ -27,6 +27,7 @@ class Line {
 }
 const spoken:Line[]=[]
 let cancellations=0
+let aborted=0
 const messages:string[]=[]
 Object.assign(window,{
   SpeechSynthesisUtterance:Line,
@@ -37,6 +38,7 @@ Object.assign(window,{
   }
 })
 globalThis.fetch=async(url,options)=>{
+  if(options?.method==='DELETE') return new Response(null,{status:204})
   if(url==='/api/sessions') return Response.json({id:'session'})
   assert.equal(url,'/api/turns')
   const body=JSON.parse(String(options?.body))
@@ -106,4 +108,43 @@ test('replay replaces speech, mute cancels, microphone interrupts and ignores la
   await click('Stop speech')
   assert.equal(status(),'Paused')
   assert.equal(cancellations,4)
+})
+
+test('spoken distress aborts recognition and ignores late transcripts',async()=>{
+  await click('Use microphone')
+  await act(async()=>active.onresult({results:[[{transcript:'I need my trainer'}]]}))
+  assert.equal(aborted,1)
+  await act(async()=>active.onend())
+  assert.match(document.body.textContent!,/speak with your trainer/)
+  assert.equal(document.querySelector('input'),null)
+  assert.equal(messages.length,1)
+})
+
+test('manual exit cancels audio and removes replay',async()=>{
+  await click('Return')
+  await click('Begin')
+  await click('Replay')
+  await click('Stop simulation')
+  assert.equal(cancellations,5)
+  assert.equal(button('Replay'),undefined)
+})
+
+test('late roleplay response after exit cannot restart playback',async()=>{
+  await click('Return')
+  await click('Begin')
+  await click('Use microphone')
+  await act(async()=>{
+    active.onresult({results:[[{transcript:'Warm towel?'}]]})
+    active.onend()
+  })
+  const before=spoken.length
+  let complete!:(response:Response)=>void
+  globalThis.fetch=async(_,options)=>options?.method==='DELETE'
+    ? new Response(null,{status:204})
+    : new Promise<Response>(resolve=>{complete=resolve})
+  await click('Send')
+  await click('Stop simulation')
+  await act(async()=>complete(Response.json({reply:'Late reply'})))
+  assert.equal(spoken.length,before)
+  assert.match(document.body.textContent!,/Simulation stopped/)
 })

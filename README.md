@@ -1,5 +1,13 @@
 # Margaret Voice Simulation
 
+## Student support
+
+Stop simulation ends practice immediately. Speak to your trainer directly. No trainer alert is sent.
+Clear English stop requests and distress phrases are checked on recognized speech and on submission.
+Gemini mode also classifies submitted messages using up to three prior exchanges before generating any reply.
+Uncertain distress, classifier failure or a failed turn connection ends practice. Offline mock mode uses rules alone.
+Detection can miss distress or interrupt practice unnecessarily. Use fictional data only.
+
 ## Voice practice
 
 Open localhost in a browser with speech recognition. Begin simulation, press Use microphone, grant permission and speak. Press Stop listening or wait for the phrase to finish. Edit the draft and press Enter or Send. Use Tab and Space to operate buttons. Replay reads the latest reply. Stop speech cancels playback. Mute suppresses future playback until unmuted. Starting the microphone interrupts playback.

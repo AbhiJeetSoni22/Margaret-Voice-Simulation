@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {useVoice} from './voice'
+import {needsExit} from './distress'
 
 export function App(){
   const locked=useRef(false)
@@ -7,7 +8,11 @@ export function App(){
   const [id,setId] = useState('')
   const [turns,setTurns] = useState<string[]>([])
   const [draft,setDraft] = useState('')
-  const voice=useVoice(setDraft)
+  const [exit,setExit]=useState('')
+  const voice=useVoice(text=>{
+    if(needsExit(text)) leave()
+    else setDraft(text)
+  })
   const log=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     if(log.current) log.current.scrollTop=log.current.scrollHeight
@@ -16,6 +21,11 @@ export function App(){
   const [error,setError] = useState('')
   const [notice,setNotice] = useState('')
   const revision = useRef(0)
+
+  function leave(reason='support'){
+    stop()
+    setExit(reason)
+  }
 
   function stop(){
     voice.reset()
@@ -29,6 +39,7 @@ export function App(){
   }
 
   async function submit(){
+    if(id && needsExit(draft)) return leave()
     if(locked.current || voice.listening || (id && (!draft.trim() || draft.length>500))) return
     locked.current=true
     voice.cancel('Ready')
@@ -45,13 +56,17 @@ export function App(){
       const data = await response.json()
       if(id){
         if(current!==revision.current) return
+        if(data.exit) return leave(data.exit)
         setTurns([...turns,draft.trim(),data.reply])
         setDraft('')
         voice.speak(data.reply)
         setNotice(data.fallback ? 'Scripted reply ('+data.fallback+'). Gemini will retry on your next message.' : data.provider==='mock'?'Scripted practice':'')
       } else setId(data.id)
     } catch {
-      if(current===revision.current) setError('Connection failed or session expired. Retry or start a new session.')
+      if(current===revision.current){
+        if(id) leave('unavailable')
+        else setError('Connection failed. Retry or start a new session.')
+      }
     } finally {
       clearTimeout(timer)
       setWaiting(false)
@@ -60,11 +75,20 @@ export function App(){
     }
   }
 
+  if(exit) return <main className="max-w-xl mx-auto p-8 mt-12 bg-white rounded-3xl">
+    <div role="alert">
+      <h1 className="text-3xl font-semibold text-teal-900 mb-4">Simulation stopped</h1>
+      {exit==='unavailable' && <p>The safety check or session connection was unavailable.</p>}
+      <p className="my-4">Take a break. Please speak with your trainer before continuing. You can ask them to stay with you. This app does not contact them automatically.</p>
+    </div>
+    <button className="primary" onClick={()=>setExit('')}>Return to briefing</button>
+  </main>
+
   return <>
     <header className="bg-white border-b border-slate-200">
       <div className="max-w-5xl mx-auto flex items-center justify-between p-5">
         <strong className="text-lg flex items-center gap-3"><span className="rounded-xl bg-teal-800 text-white px-3 py-1 text-2xl">+</span> Care Practice</strong>
-        {id ? <button className="text-red-800" onClick={stop}>Stop simulation</button> : 'Clinical skills'}
+        {id ? <button className="text-red-800" onClick={()=>leave()}>Stop simulation</button> : 'Clinical skills'}
       </div>
     </header>
     <main className="max-w-5xl mx-auto px-5 py-12">
@@ -87,7 +111,7 @@ export function App(){
                 </div>)}
             </div>
             <div className="flex flex-wrap items-center gap-4 mt-5 text-sm text-teal-900">
-              <strong role="status" className="mr-auto">{busy?(waiting?'Margaret Responding':'Sending'):voice.status}</strong>
+              <strong role="status" className="mr-auto">{busy?(waiting?'Processing message':'Sending'):voice.status}</strong>
               {voice.available && <>
                 <button disabled={busy||voice.listening||voice.muted} onClick={()=>voice.speak(turns.at(-1)??"I don't fancy a shower this morning.")}>Replay</button>
                 {voice.status==='Speaking' && <button onClick={()=>voice.cancel()}>Stop speech</button>}
@@ -102,7 +126,7 @@ export function App(){
               <button className="primary mt-4 w-full" aria-pressed={voice.listening} disabled={busy} onClick={()=>voice.listen(draft)}>
                 {voice.listening?'Stop listening':'Use microphone'}
               </button>
-              <p className="mt-2 text-xs text-slate-600">Press once to talk and again to finish. Review before sending. Your browser provider may process audio remotely. This app saves no recordings.</p>
+              <p className="mt-2 text-xs text-slate-600">Press once to talk and again to finish. Clear stop or distress phrases can end practice before sending. Your browser provider may process audio remotely. This app saves no recordings.</p>
             </>}
             <form className="flex gap-2 mt-6" onSubmit={e=>{e.preventDefault();if(!busy && draft.trim()) void submit()}}>
               <input className="min-w-0 flex-1 border border-slate-300 rounded-xl px-3" aria-label="Your message" placeholder="Type or edit…" value={draft} disabled={busy||voice.listening} onChange={e=>setDraft(e.target.value)}/>
