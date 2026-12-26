@@ -1,5 +1,10 @@
 # Margaret Voice Simulation
 
+After one or more replies, clear any unsent draft and choose Finish & review.
+The browser uses English phrase matching to suggest discussion points from student messages.
+Review examples in context with a trainer. Return to briefing clears the review.
+Stop simulation bypasses feedback.
+
 ## Student support
 
 Stop simulation ends practice immediately. Speak to your trainer directly. No trainer alert is sent.

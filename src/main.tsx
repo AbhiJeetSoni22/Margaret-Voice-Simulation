@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {useVoice} from './voice'
 import {needsExit} from './distress'
+import {review} from './feedback'
 
 export function App(){
   const locked=useRef(false)
@@ -9,6 +10,7 @@ export function App(){
   const [turns,setTurns] = useState<string[]>([])
   const [draft,setDraft] = useState('')
   const [exit,setExit]=useState('')
+  const [summary,setSummary]=useState<string[]>([])
   const voice=useVoice(text=>{
     if(needsExit(text)) leave()
     else setDraft(text)
@@ -75,6 +77,24 @@ export function App(){
     }
   }
 
+  if(summary.length) return <main className="max-w-3xl mx-auto p-6 my-8">
+    <h1 className="text-4xl font-semibold text-teal-900">Practice feedback</h1>
+    <p className="my-4">{summary.length/2} student messages · Margaret declined the shower. Respecting her decision is a successful outcome.</p>
+    <p className="mb-5 text-sm">These prompts use phrase matching. Check each example in context with your trainer.</p>
+    {review(summary).map(({title,quote,tip})=>
+      <section key={title} className="bg-white border border-slate-200 rounded-2xl p-5 mb-4">
+        <h2 className="font-bold text-teal-900">{title}</h2>
+        {quote ? <blockquote className="my-3 border-l-4 border-teal-600 pl-3 break-words">You said “{quote}”</blockquote>
+          : <p className="text-sm text-slate-600 my-2">No matching phrase found.</p>}
+        <p>{tip}</p>
+      </section>)}
+    <details className="mb-6"><summary className="cursor-pointer font-semibold">Review conversation</summary>
+      {["I don't fancy a shower this morning.",...summary].map((line,i)=>
+        <p key={i} className="my-2 break-words"><strong>{i%2?'You':'Margaret'} </strong>{line}</p>)}
+    </details>
+    <button className="primary" onClick={()=>setSummary([])}>Return to briefing</button>
+  </main>
+
   if(exit) return <main className="max-w-xl mx-auto p-8 mt-12 bg-white rounded-3xl">
     <div role="alert">
       <h1 className="text-3xl font-semibold text-teal-900 mb-4">Simulation stopped</h1>
@@ -133,7 +153,11 @@ export function App(){
               <button className="primary" disabled={busy||voice.listening||!draft.trim()||draft.length>500}>Send</button>
             </form>
             {draft.length>500 && <p role="alert">Shorten your message to 500 characters.</p>}
-            <button className="mt-5 text-teal-800" onClick={stop}>Back to briefing</button>
+            <div className="flex flex-wrap gap-4 justify-between mt-5 text-teal-800">
+              <button onClick={stop}>Back to briefing</button>
+              {turns.length>0 && <button disabled={busy||voice.listening||!!draft.trim()}
+                onClick={()=>{setSummary(turns);stop()}}>Finish &amp; review →</button>}
+            </div>
           </> : <>
             <h2 className="text-2xl font-semibold">Your role</h2>
             <p className="mt-3">You’re helping Margaret with her morning routine. Find out what matters to her and let her decide how to proceed.</p>
