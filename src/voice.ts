@@ -48,7 +48,7 @@ export function useVoice(edit:(text:string)=>void){
     if(muted || !available || mic.current) return
     setWarning('')
     try {
-      const line=new SpeechSynthesisUtterance(text)
+      const line=new window.SpeechSynthesisUtterance(text)
       line.lang='en-GB'
       line.voice=synth.getVoices().find(v=>v.lang==='en-GB') ?? synth.getVoices().find(v=>v.lang.startsWith('en')) ?? null
       output.current=line

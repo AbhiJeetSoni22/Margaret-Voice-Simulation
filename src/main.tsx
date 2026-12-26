@@ -1,15 +1,17 @@
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {useVoice} from './voice'
-import './style.css'
 
 export function App(){
-  const voice=useVoice(setDraftText)
-  function setDraftText(value:string){setDraft(value)}
   const locked=useRef(false)
   const [waiting,setWaiting]=useState(false)
   const [id,setId] = useState('')
   const [turns,setTurns] = useState<string[]>([])
   const [draft,setDraft] = useState('')
+  const voice=useVoice(setDraft)
+  const log=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(log.current) log.current.scrollTop=log.current.scrollHeight
+  },[turns])
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [notice,setNotice] = useState('')
@@ -27,7 +29,7 @@ export function App(){
   }
 
   async function submit(){
-    if(locked.current || voice.listening || (id && !draft.trim())) return
+    if(locked.current || voice.listening || (id && (!draft.trim() || draft.length>500))) return
     locked.current=true
     voice.cancel('Ready')
     const timer=setTimeout(()=>setWaiting(true),300)
@@ -78,7 +80,7 @@ export function App(){
         </aside>
         <section className="min-w-0 bg-white rounded-3xl border border-slate-200 p-4 sm:p-7 shadow-sm">
           {id ? <>
-            <div role="log" aria-label="Conversation transcript" className="space-y-4 max-h-[42vh] overflow-auto">
+            <div ref={log} role="log" aria-label="Conversation transcript" className="space-y-4 max-h-[42vh] overflow-auto">
               {["I don't fancy a shower this morning.",...turns].map((line,i)=>
                 <div key={i} className={'rounded-xl p-4 max-w-[90%] break-words '+(i%2?'ml-auto bg-slate-100':'bg-teal-50')}>
                   <strong className="block text-sm">{i%2?'You':'Margaret'}</strong>{line}

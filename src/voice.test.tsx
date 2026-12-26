@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {JSDOM} from 'jsdom'
+import {act} from 'react'
+import {App} from './main'
+
+const {window}=new JSDOM('<div id="root"></div>')
+Object.assign(globalThis,{window,document:window.document,IS_REACT_ACT_ENVIRONMENT:true})
+const {createRoot}=await import('react-dom/client')
+const root=createRoot(document.getElementById('root')!)
+const button=(name:string)=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.includes(name))!
+const click=async(name:string)=>{await act(async()=>{button(name).click()})}
+const input=()=>document.querySelector('input')!
+const status=()=>document.querySelector('[role=status]')?.textContent
+let active:Mic
+class Mic {
+  start(){ active=this }
+  stop(){this.onend()}
+  abort(){}
+  onend!:()=>void
+  onerror!:(e:{error:string})=>void
+  onresult!:(e:{results:{transcript:string}[][]})=>void
+}
+class Line {
+  constructor(public text:string){}
+  onend!:()=>void
+}
+const spoken:Line[]=[]
+let cancellations=0
+const messages:string[]=[]
+Object.assign(window,{
+  SpeechSynthesisUtterance:Line,
+  speechSynthesis:{
+    getVoices:()=>[],
+    speak:(line:Line)=>spoken.push(line),
+    cancel:()=>cancellations++
+  }
+})
+globalThis.fetch=async(url,options)=>{
+  if(url==='/api/sessions') return Response.json({id:'session'})
+  assert.equal(url,'/api/turns')
+  const body=JSON.parse(String(options?.body))
+  assert.equal(body.id,'session')
+  messages.push(body.message)
+  return Response.json({reply:'I prefer later.'})
+}
+
+test('unsupported recognition leaves text entry available',async()=>{
+  await act(async()=>root.render(<App/>))
+  await click('Begin')
+  assert.match(document.body.textContent!,/recognition unavailable/)
+  assert.equal(input().disabled,false)
+  assert.equal(button('Send').disabled,true)
+})
+
+test('prefixed recognition handles denial and empty speech',async()=>{
+  Object.assign(window,{webkitSpeechRecognition:Mic})
+  await act(async()=>root.render(<App/>))
+  await click('Use microphone')
+  assert.equal(status(),'Listening')
+  await act(async()=>active.onerror({error:'not-allowed'}))
+  assert.match(document.body.textContent!,/access denied/)
+  await click('Use microphone')
+  await click('Stop listening')
+  assert.equal(button('Send').disabled,true)
+})
+
+test('standard recognition supports review, editing and one submission',async()=>{
+  Object.assign(window,{SpeechRecognition:Mic,webkitSpeechRecognition:undefined})
+  await act(async()=>root.render(<App/>))
+  await click('Use microphone')
+  await act(async()=>{
+    active.onresult({results:[[{transcript:'  Warm  '}]]})
+    active.onend()
+  })
+  assert.equal(status(),'Transcript Ready')
+  assert.equal(input().value,'Warm')
+  assert.equal(messages.length,0)
+  await act(async()=>{
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value')!.set!.call(input(),'Warm towel?')
+    input().dispatchEvent(new window.Event('input',{bubbles:true}))
+  })
+  await act(async()=>{
+    button('Send').click()
+    button('Send').click()
+  })
+  assert.deepEqual(messages,['Warm towel?'])
+  assert.equal(spoken[0].text,'I prefer later.')
+  assert.equal(status(),'Speaking')
+})
+
+test('replay replaces speech, mute cancels, microphone interrupts and ignores late events',async()=>{
+  await click('Replay')
+  assert.equal(cancellations,1)
+  await click('Mute')
+  assert.equal(cancellations,2)
+  assert.equal(button('Replay').disabled,true)
+  await click('Unmute')
+  await click('Replay')
+  await click('Use microphone')
+  assert.equal(cancellations,3)
+  await act(async()=>spoken.at(-1)!.onend())
+  assert.equal(status(),'Listening')
+  await click('Stop listening')
+  await click('Replay')
+  await click('Stop speech')
+  assert.equal(status(),'Paused')
+  assert.equal(cancellations,4)
+})

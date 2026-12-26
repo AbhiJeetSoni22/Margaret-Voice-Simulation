@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k \"tsx server/index.ts\" \"vite\"",
-    "test": "tsx --test server/*.test.ts",
+    "test": "tsx --test server/*.test.ts src/*.test.tsx",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

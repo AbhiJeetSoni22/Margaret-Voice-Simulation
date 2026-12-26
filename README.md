@@ -1,5 +1,11 @@
 # Margaret Voice Simulation
 
+## Voice practice
+
+Open localhost in a browser with speech recognition. Begin simulation, press Use microphone, grant permission and speak. Press Stop listening or wait for the phrase to finish. Edit the draft and press Enter or Send. Use Tab and Space to operate buttons. Replay reads the latest reply. Stop speech cancels playback. Mute suppresses future playback until unmuted. Starting the microphone interrupts playback.
+
+The browser provider may process audio remotely. The app stores no recordings. Only reviewed and submitted text goes through the conversation API. Use fictional content. If speech services fail, continue by typing and reading. Automated tests simulate browser speech APIs. Check actual permissions, voices and sound on the demo device.
+
 Phase 2 supports Gemini and scripted text replies. Use fictional details only. Stop simulation clears the screen and requests session deletion. Contact your trainer if distressed.
 
 Use Node 22.12+ and npm. Run npm ci then npm run dev. Open the Vite URL (normally http://localhost:5173). Express runs locally on port 3001. Optional PORT in .env sets the API port for both processes.
